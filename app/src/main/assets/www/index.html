@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<link rel="stylesheet" href="xterm.css">
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: #0B0F14;
+    overflow: hidden;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    font-family: sans-serif;
+  }
+  #terminal {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    background: #0B0F14;
+  }
+  #terminal .xterm {
+    height: 100%;
+    padding: 4px 2px 0 6px;
+  }
+  #keys {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 4px;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px)) 4px;
+    overflow-x: auto;
+    background: #161B22;
+    border-top: 1px solid #30363D;
+    -webkit-overflow-scrolling: touch;
+  }
+  #keys button {
+    flex: 0 0 auto;
+    min-width: 38px;
+    height: 34px;
+    padding: 0 8px;
+    border-radius: 7px;
+    border: 1px solid #30363D;
+    background: #21262D;
+    color: #E6EDF3;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  #keys button:active {
+    background: #30363D;
+  }
+  #keys button.armed {
+    background: #238636;
+    border-color: #3FB950;
+  }
+</style>
+</head>
+<body>
+<div id="terminal"></div>
+<div id="keys">
+  <button data-k="esc">ESC</button>
+  <button data-k="ctrl" id="k-ctrl">CTRL</button>
+  <button data-k="tab">TAB</button>
+  <button data-k="ctrlc">^C</button>
+  <button data-k="up">↑</button>
+  <button data-k="down">↓</button>
+  <button data-k="left">←</button>
+  <button data-k="right">→</button>
+  <button data-k="pipe">|</button>
+  <button data-k="dash">-</button>
+  <button data-k="slash">/</button>
+  <button data-k="tilde">~</button>
+  <button data-k="paste">Colar</button>
+  <button data-k="kb">Teclado</button>
+</div>
+<script src="xterm.js"></script>
+<script src="xterm-addon-fit.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
