@@ -6,6 +6,8 @@ data class Artifact(val url: String, val sha256: String)
 /** A Linux distribution that can be installed into the app's private storage. */
 data class Distro(
     val id: String,
+    /** Package manager family: "debian" (apt) or "alpine" (apk). */
+    val family: String,
     val name: String,
     val tag: String,
     val description: String,
@@ -17,6 +19,7 @@ object DistroCatalog {
     val all: List<Distro> = listOf(
         Distro(
             id = "ubuntu",
+            family = "debian",
             name = "Ubuntu 24.04 LTS",
             tag = "glibc · bash · apt · ~30 MB",
             description = "Base oficial Ubuntu (ubuntu-base). Compatibilidade máxima com programas Linux: " +
@@ -35,6 +38,7 @@ object DistroCatalog {
         ),
         Distro(
             id = "debian",
+            family = "debian",
             name = "Debian 12 (Bookworm)",
             tag = "glibc · bash · apt · ~28 MB",
             description = "Imagem slim oficial do Debian (debuerreotype). Também usa glibc e apt. " +
@@ -53,6 +57,7 @@ object DistroCatalog {
         ),
         Distro(
             id = "alpine",
+            family = "alpine",
             name = "Alpine Linux 3.20",
             tag = "musl · BusyBox ash · apk · ~4 MB",
             description = "Minirootfs oficial, leve e rápida. Usa apk e ash (sem bash). " +

@@ -15,6 +15,9 @@ sem root e sem depender dos pacotes do Termux.
 - Abre um terminal real (PTY com `forkpty`, edição de linha, cores de 256/truecolor)
   rodando o shell da distribuição dentro do proot.
 - Teclas extras: `ESC`, `CTRL`, `TAB`, `^C`, setas, `|`, `-`, `/`, `~`, colar e abrir teclado.
+- Depois de instalar a distribuição, oferece uma tela de **pacotes essenciais**
+  (nano, git, curl/wget, Python 3, pip, Node.js + npm, compilador C/C++, SSH, unzip/zip)
+  com o tamanho aproximado de cada um. O app baixa e instala sozinho com `apt` ou `apk`.
 - Suporta `arm64-v8a` e `x86_64`.
 
 ## Como obter o APK
@@ -37,7 +40,9 @@ gh run download -R pitocoofc/tuxterm -n TuxTerm-debug
 1. Abra o TuxTerm e toque em **Instalar** na distribuição desejada.
 2. Espere o download e a extração.
 3. Toque em **Abrir terminal**.
-4. Dentro do Ubuntu/Debian: `apt update && apt install ...` como normalmente.
+4. No aviso de pacotes essenciais, toque em **Escolher pacotes** (ou no botão **Pacotes**
+   do cartão da distribuição) e marque o que quer instalar.
+5. Dentro do Ubuntu/Debian: `apt update && apt install ...` como normalmente.
 
 ## Limitações e avisos
 

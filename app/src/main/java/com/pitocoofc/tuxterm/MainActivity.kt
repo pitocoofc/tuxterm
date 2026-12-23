@@ -25,6 +25,7 @@ class MainActivity : Activity() {
 
     private val ui = Handler(Looper.getMainLooper())
     private lateinit var listContainer: LinearLayout
+    private val installing = HashSet<String>()
 
     private val bgColor = Color.parseColor("#0B0F14")
     private val surfaceColor = Color.parseColor("#161B22")
@@ -41,6 +42,11 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         buildUi()
         render()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (installing.isEmpty()) render()
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -76,7 +82,8 @@ class MainActivity : Activity() {
 
         root.addView(TextView(this).apply {
             text = "Instale uma distribuição Linux completa (glibc, apt, bash) e use o terminal. " +
-                "As imagens oficiais são baixadas na hora e conferidas com SHA-256."
+                "As imagens oficiais são baixadas na hora e conferidas com SHA-256. " +
+                "Depois o app oferece pacotes essenciais (nano, git, Python, pip, Node...) para instalar sozinho."
             textSize = 13f
             setTextColor(dimColor)
             setPadding(0, 0, 0, dp(14))
@@ -162,17 +169,27 @@ class MainActivity : Activity() {
         }
         val installBtn = button("Instalar", greenColor)
         val openBtn = button("Abrir terminal", blueColor)
+        val pkgBtn = button("Pacotes", greenColor)
         val deleteBtn = button("Excluir", borderColor, redColor)
         buttons.addView(installBtn)
         buttons.addView(openBtn)
+        buttons.addView(pkgBtn)
         buttons.addView(deleteBtn)
         (openBtn.layoutParams as LinearLayout.LayoutParams).leftMargin = dp(8)
+        (pkgBtn.layoutParams as LinearLayout.LayoutParams).leftMargin = dp(8)
         (deleteBtn.layoutParams as LinearLayout.LayoutParams).leftMargin = dp(8)
         card.addView(buttons)
 
         when {
             installed -> {
-                status.text = "Instalado · ~${d.sizeMb} MB de download"
+                val pkgs = PackageCatalog.essentials.filter {
+                    it.id in PackageInstaller.installedIds(this, d)
+                }
+                status.text = if (pkgs.isEmpty()) {
+                    "Instalado · sem pacotes essenciais"
+                } else {
+                    "Instalado · pacotes: ${pkgs.joinToString(", ") { it.name }}"
+                }
                 installBtn.visibility = View.GONE
             }
             !supported -> {
@@ -180,11 +197,13 @@ class MainActivity : Activity() {
                     "Há builds para arm64-v8a e x86_64."
                 installBtn.visibility = View.GONE
                 openBtn.visibility = View.GONE
+                pkgBtn.visibility = View.GONE
                 deleteBtn.visibility = View.GONE
             }
             else -> {
                 status.text = "Não instalado · ~${d.sizeMb} MB de download"
                 openBtn.visibility = View.GONE
+                pkgBtn.visibility = View.GONE
                 deleteBtn.visibility = View.GONE
             }
         }
@@ -195,6 +214,7 @@ class MainActivity : Activity() {
             progress.progress = 0
             status.text = "Preparando..."
             val appCtx = applicationContext
+            installing.add(d.id)
 
             Thread({
                 try {
@@ -207,17 +227,21 @@ class MainActivity : Activity() {
                         }
                     }
                     ui.post {
+                        installing.remove(d.id)
                         if (!isFinishing) {
                             progress.visibility = View.GONE
-                            status.text = "Instalado · pronto para abrir"
+                            status.text = "Instalado · sem pacotes essenciais"
                             installBtn.visibility = View.GONE
                             openBtn.visibility = View.VISIBLE
+                            pkgBtn.visibility = View.VISIBLE
                             deleteBtn.visibility = View.VISIBLE
                             Toast.makeText(this, "${d.name} instalado", Toast.LENGTH_SHORT).show()
+                            offerPackages(d)
                         }
                     }
                 } catch (e: Throwable) {
                     ui.post {
+                        installing.remove(d.id)
                         if (!isFinishing) {
                             progress.visibility = View.GONE
                             installBtn.isEnabled = true
@@ -234,6 +258,8 @@ class MainActivity : Activity() {
                     .putExtra(TerminalActivity.EXTRA_DISTRO, d.id)
             )
         }
+
+        pkgBtn.setOnClickListener { openPackages(d) }
 
         deleteBtn.setOnClickListener {
             AlertDialog.Builder(this)
@@ -255,6 +281,26 @@ class MainActivity : Activity() {
         return card
     }
 
+    private fun openPackages(d: Distro) {
+        startActivity(
+            Intent(this, PackagesActivity::class.java)
+                .putExtra(PackagesActivity.EXTRA_DISTRO, d.id)
+        )
+    }
+
+    private fun offerPackages(d: Distro) {
+        AlertDialog.Builder(this)
+            .setTitle("Instalar pacotes essenciais?")
+            .setMessage(
+                "${d.name} vem só com o básico. Quer escolher pacotes como nano, git, " +
+                    "Python, pip, Node e outros para o app instalar sozinho? " +
+                    "A próxima tela mostra o tamanho de cada pacote."
+            )
+            .setPositiveButton("Escolher pacotes") { _, _ -> openPackages(d) }
+            .setNegativeButton("Agora não", null)
+            .show()
+    }
+
     private fun button(label: String, bg: Int, fg: Int = Color.WHITE): Button =
         Button(this).apply {
             text = label
@@ -264,7 +310,7 @@ class MainActivity : Activity() {
             setTypeface(typeface, Typeface.BOLD)
             stateListAnimator = null
             background = rounded(bg, 10)
-            setPadding(dp(14), dp(8), dp(14), dp(8))
+            setPadding(dp(10), dp(8), dp(10), dp(8))
             minHeight = 0
         }
 }

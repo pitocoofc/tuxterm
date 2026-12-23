@@ -23,7 +23,11 @@ object Proot {
 
     fun loaderPath(ctx: Context): File = File(ctx.applicationInfo.nativeLibraryDir, "libproot-loader.so")
 
-    fun buildLaunch(ctx: Context, d: Distro): Launch {
+    /**
+     * Builds the proot launch. When [command] is not null the shell runs it
+     * with "-c" (used for non-interactive tasks such as package installs).
+     */
+    fun buildLaunch(ctx: Context, d: Distro, command: String? = null): Launch {
         val proot = prootPath(ctx)
         val loader = loaderPath(ctx)
         val loader32 = File(ctx.applicationInfo.nativeLibraryDir, "libproot-loader32.so")
@@ -55,6 +59,10 @@ object Proot {
         }
         argv += shell
         argv += "-l"
+        if (command != null) {
+            argv += "-c"
+            argv += command
+        }
 
         // Start from the app's environment but drop loader variables that would
         // leak Android host paths into the guest.
