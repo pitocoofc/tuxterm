@@ -60,6 +60,11 @@ class TerminalActivity : Activity() {
             return
         }
 
+        try {
+            TuxService.startBackground(this)
+        } catch (_: Throwable) {
+        }
+
         val launch = Proot.buildLaunch(this, distro)
         val pidOut = IntArray(1)
         val fd = try {
@@ -117,6 +122,12 @@ class TerminalActivity : Activity() {
         session = null
         if (::webView.isInitialized) {
             webView.removeJavascriptInterface("TuxTerm")
+        }
+        if (!WebUiServer.isRunning) {
+            try {
+                TuxService.stop(this)
+            } catch (_: Throwable) {
+            }
         }
         super.onDestroy()
     }

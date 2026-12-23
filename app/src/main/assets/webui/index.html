@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TuxTerm · Interface visual</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="logo">&gt;_</span>
+    <div>
+      <h1>TuxTerm</h1>
+      <p>Interface visual · localhost:8080</p>
+    </div>
+  </div>
+  <label class="distro">
+    <span>Sistema</span>
+    <select id="distro"></select>
+  </label>
+</header>
+
+<div id="warning" class="warning" style="display:none">
+  Nenhum sistema leve instalado. Volte ao app TuxTerm e instale Alpine, Debian ou Void.
+  A interface visual funciona só nos sistemas leves.
+</div>
+
+<nav class="tabs">
+  <button data-tab="terminal" class="active">Terminal</button>
+  <button data-tab="files">Arquivos</button>
+  <button data-tab="system">Sistema</button>
+</nav>
+
+<main>
+  <section id="tab-terminal" class="tab active">
+    <div class="quick">
+      <button data-cmd="ls -la /root">ls /root</button>
+      <button data-cmd="uname -a">uname -a</button>
+      <button data-cmd="cat /etc/os-release">os-release</button>
+      <button data-cmd="df -h">df -h</button>
+      <button data-cmd="free -m">free -m</button>
+      <button data-cmd="id">id</button>
+      <button id="clear-term">limpar</button>
+    </div>
+    <pre id="term-out" class="console">Digite um comando abaixo e toque em Executar.</pre>
+    <form id="term-form" class="term-form">
+      <span class="prompt">$</span>
+      <input id="term-input" type="text" autocomplete="off" spellcheck="false" placeholder="ls, pwd, cat /etc/hosts...">
+      <button type="submit">Executar</button>
+    </form>
+  </section>
+
+  <section id="tab-files" class="tab">
+    <div class="files-bar">
+      <button id="files-up">↑ Subir</button>
+      <code id="files-path">/root</code>
+    </div>
+    <div id="file-list" class="file-list"></div>
+    <div id="file-view" class="file-view" style="display:none">
+      <div class="files-bar">
+        <button id="file-close">← Voltar</button>
+        <code id="file-name"></code>
+      </div>
+      <pre id="file-content" class="console"></pre>
+    </div>
+  </section>
+
+  <section id="tab-system" class="tab">
+    <div class="card">
+      <h2>Sistema</h2>
+      <dl id="sys-list"></dl>
+      <button id="sys-refresh">Atualizar</button>
+    </div>
+    <div class="card">
+      <h2>Dicas</h2>
+      <ul>
+        <li>Esta página fica em <code>http://localhost:8080</code>, dentro do próprio celular.</li>
+        <li>Ela só usa os sistemas leves instalados (Alpine, Debian, Void).</li>
+        <li>O servidor só escuta em 127.0.0.1 (local). Outros aparelhos não acessam.</li>
+        <li>Use o botão <b>Parar</b> da notificação do TuxTerm para desligar o servidor.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

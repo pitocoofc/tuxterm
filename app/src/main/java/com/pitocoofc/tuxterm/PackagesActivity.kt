@@ -20,9 +20,9 @@ import android.widget.TextView
 import android.widget.Toast
 
 /**
- * Selection screen for essential packages. The app installs the chosen
- * packages itself by running the distro package manager (apt or apk) inside
- * proot.
+ * Selection screen for essential packages and Kali security tools. The app
+ * installs the chosen packages itself by running the distro package manager
+ * (apt, apk or xbps) inside proot.
  */
 class PackagesActivity : Activity() {
 
@@ -72,6 +72,12 @@ class PackagesActivity : Activity() {
             if (strokeColor != null) setStroke(dp(1), strokeColor)
         }
 
+    private fun managerName(): String = when (distro.family) {
+        "alpine" -> "apk"
+        "void" -> "xbps"
+        else -> "apt"
+    }
+
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -91,10 +97,9 @@ class PackagesActivity : Activity() {
             setTextColor(accentColor)
             setPadding(0, dp(2), 0, dp(8))
         })
-        val manager = if (distro.family == "alpine") "apk" else "apt"
         root.addView(TextView(this).apply {
             text = "O ${distro.name} vem só com o básico. Marque o que quer instalar e o app " +
-                "baixa e instala sozinho com o $manager. Precisa de internet e de espaço livre. " +
+                "baixa e instala sozinho com o ${managerName()}. Precisa de internet e de espaço livre. " +
                 "Os tamanhos são aproximados."
             textSize = 13f
             setTextColor(dimColor)
@@ -174,7 +179,20 @@ class PackagesActivity : Activity() {
         rows.clear()
         selected.clear()
 
-        for (pkg in PackageCatalog.essentials) {
+        val packages = PackageCatalog.availablePackages(distro)
+        var lastCategory: String? = null
+        for (pkg in packages) {
+            if (pkg.category != lastCategory) {
+                lastCategory = pkg.category
+                listContainer.addView(TextView(this).apply {
+                    text = pkg.category
+                    textSize = 14f
+                    setTextColor(accentColor)
+                    setTypeface(typeface, Typeface.BOLD)
+                    setPadding(dp(2), dp(8), 0, dp(4))
+                })
+            }
+
             val installed = pkg.id in installedIds
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -219,7 +237,7 @@ class PackagesActivity : Activity() {
                     }
                 } else {
                     selected.remove(pkg.id)
-                    for (other in PackageCatalog.essentials) {
+                    for (other in packages) {
                         if (other.requires.contains(pkg.id) && selected.contains(other.id)) {
                             val otherCb = rows[other.id]
                             if (otherCb != null && otherCb.isEnabled) otherCb.isChecked = false
@@ -261,12 +279,11 @@ class PackagesActivity : Activity() {
         val ids = selected.toList()
         val total = totalSelectedMb()
         val names = ids.joinToString(", ") { PackageCatalog.byId(it)?.name ?: it }
-        val manager = if (distro.family == "alpine") "apk" else "apt"
         AlertDialog.Builder(this)
             .setTitle("Instalar pacotes?")
             .setMessage(
                 "$names\n\nTamanho aproximado do download: ~$total MB.\n" +
-                    "O app instala agora com o $manager. Pode demorar alguns minutos."
+                    "O app instala agora com o ${managerName()}. Pode demorar alguns minutos."
             )
             .setPositiveButton("Instalar") { _, _ -> startInstall(ids.toSet()) }
             .setNegativeButton("Cancelar", null)

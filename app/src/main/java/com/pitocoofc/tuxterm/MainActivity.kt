@@ -1,11 +1,15 @@
 package com.pitocoofc.tuxterm
 
+import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -19,7 +23,8 @@ import android.widget.TextView
 import android.widget.Toast
 
 /**
- * Main screen: lists the available Linux distributions and installs them.
+ * Main screen: lists the available Linux distributions, installs them and
+ * offers the visual interface (browser at localhost:8080) for light systems.
  */
 class MainActivity : Activity() {
 
@@ -40,6 +45,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestNotificationPermission()
         buildUi()
         render()
     }
@@ -47,6 +53,17 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (installing.isEmpty()) render()
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            try {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+            } catch (_: Throwable) {
+            }
+        }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -83,7 +100,8 @@ class MainActivity : Activity() {
         root.addView(TextView(this).apply {
             text = "Instale uma distribuição Linux completa (glibc, apt, bash) e use o terminal. " +
                 "As imagens oficiais são baixadas na hora e conferidas com SHA-256. " +
-                "Depois o app oferece pacotes essenciais (nano, git, Python, pip, Node...) para instalar sozinho."
+                "Depois o app oferece pacotes essenciais e ferramentas Kali. " +
+                "O terminal continua rodando em segundo plano, com notificação."
             textSize = 13f
             setTextColor(dimColor)
             setPadding(0, 0, 0, dp(14))
@@ -114,6 +132,7 @@ class MainActivity : Activity() {
         for (d in DistroCatalog.all) {
             listContainer.addView(buildCard(d))
         }
+        listContainer.addView(buildRootCard())
     }
 
     private fun buildCard(d: Distro): View {
@@ -163,48 +182,69 @@ class MainActivity : Activity() {
         }
         card.addView(progress)
 
-        val buttons = LinearLayout(this).apply {
+        val row1 = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(10), 0, 0)
         }
+        val row2 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(8), 0, 0)
+        }
         val installBtn = button("Instalar", greenColor)
         val openBtn = button("Abrir terminal", blueColor)
+        val webBtn = button("Interface visual", blueColor)
         val pkgBtn = button("Pacotes", greenColor)
         val deleteBtn = button("Excluir", borderColor, redColor)
-        buttons.addView(installBtn)
-        buttons.addView(openBtn)
-        buttons.addView(pkgBtn)
-        buttons.addView(deleteBtn)
-        (openBtn.layoutParams as LinearLayout.LayoutParams).leftMargin = dp(8)
-        (pkgBtn.layoutParams as LinearLayout.LayoutParams).leftMargin = dp(8)
-        (deleteBtn.layoutParams as LinearLayout.LayoutParams).leftMargin = dp(8)
-        card.addView(buttons)
+        webBtn.visibility = View.GONE
+        addWeighted(row1, installBtn, 0)
+        addWeighted(row1, openBtn, 8)
+        addWeighted(row1, webBtn, 8)
+        addWeighted(row2, pkgBtn, 0)
+        addWeighted(row2, deleteBtn, 8)
+        card.addView(row1)
+        card.addView(row2)
 
         when {
             installed -> {
-                val pkgs = PackageCatalog.essentials.filter {
+                val installedPkgs = PackageCatalog.availablePackages(d).filter {
                     it.id in PackageInstaller.installedIds(this, d)
                 }
-                status.text = if (pkgs.isEmpty()) {
+                val names = installedPkgs.take(4).joinToString(", ") { it.name } +
+                    if (installedPkgs.size > 4) ", ..." else ""
+                status.text = if (installedPkgs.isEmpty()) {
                     "Instalado · sem pacotes essenciais"
                 } else {
-                    "Instalado · pacotes: ${pkgs.joinToString(", ") { it.name }}"
+                    "Instalado · pacotes: $names"
                 }
                 installBtn.visibility = View.GONE
+                if (d.light) {
+                    webBtn.visibility = View.VISIBLE
+                } else {
+                    card.addView(TextView(this).apply {
+                        text = "Interface visual no navegador (localhost:8080): disponível só nos sistemas leves (Alpine, Debian, Void)."
+                        textSize = 11f
+                        setTextColor(dimColor)
+                        setPadding(0, dp(8), 0, 0)
+                    })
+                }
             }
             !supported -> {
                 status.text = "ABI não suportada neste aparelho (${RootfsManager.currentAbi()}). " +
                     "Há builds para arm64-v8a e x86_64."
                 installBtn.visibility = View.GONE
                 openBtn.visibility = View.GONE
+                webBtn.visibility = View.GONE
                 pkgBtn.visibility = View.GONE
                 deleteBtn.visibility = View.GONE
+                row2.visibility = View.GONE
             }
             else -> {
                 status.text = "Não instalado · ~${d.sizeMb} MB de download"
                 openBtn.visibility = View.GONE
+                webBtn.visibility = View.GONE
                 pkgBtn.visibility = View.GONE
                 deleteBtn.visibility = View.GONE
+                row2.visibility = View.GONE
             }
         }
 
@@ -229,13 +269,8 @@ class MainActivity : Activity() {
                     ui.post {
                         installing.remove(d.id)
                         if (!isFinishing) {
-                            progress.visibility = View.GONE
-                            status.text = "Instalado · sem pacotes essenciais"
-                            installBtn.visibility = View.GONE
-                            openBtn.visibility = View.VISIBLE
-                            pkgBtn.visibility = View.VISIBLE
-                            deleteBtn.visibility = View.VISIBLE
                             Toast.makeText(this, "${d.name} instalado", Toast.LENGTH_SHORT).show()
+                            render()
                             offerPackages(d)
                         }
                     }
@@ -259,6 +294,27 @@ class MainActivity : Activity() {
             )
         }
 
+        webBtn.setOnClickListener {
+            val started = WebUiServer.start(applicationContext, d.id)
+            try {
+                TuxService.startWeb(this, d.id)
+            } catch (_: Throwable) {
+            }
+            if (!started) {
+                Toast.makeText(
+                    this,
+                    "Não foi possível abrir a porta ${WebUiServer.PORT}: ${WebUiServer.lastError ?: "erro"}",
+                    Toast.LENGTH_LONG
+                ).show()
+                return@setOnClickListener
+            }
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(WebUiServer.URL)))
+            } catch (_: Throwable) {
+                Toast.makeText(this, "Abra ${WebUiServer.URL} no navegador", Toast.LENGTH_LONG).show()
+            }
+        }
+
         pkgBtn.setOnClickListener { openPackages(d) }
 
         deleteBtn.setOnClickListener {
@@ -279,6 +335,79 @@ class MainActivity : Activity() {
         }
 
         return card
+    }
+
+    private fun buildRootCard(): View {
+        val st = RootCheck.scan()
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(surfaceColor, 14, borderColor)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(12) }
+        }
+        card.addView(TextView(this).apply {
+            text = "Permissão de administrador (root)"
+            textSize = 16f
+            setTextColor(textColor)
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        val androidLine = if (st.androidSuDetected) {
+            "Android: su/Magisk detectado (${st.suPaths.firstOrNull()})."
+        } else {
+            "Android: nenhum su/Magisk detectado (aparelho sem root)."
+        }
+        val testLine = if (st.testKeys) " Build de teste (test-keys) detectado." else ""
+        card.addView(TextView(this).apply {
+            text = "$androidLine$testLine\n" +
+                "O app não precisa de root: dentro de todas as distros você já é root " +
+                "(uid 0 simulado pelo proot)."
+            textSize = 12f
+            setTextColor(bodyColor)
+            setPadding(0, dp(4), 0, dp(4))
+            setLineSpacing(0f, 1.15f)
+        })
+        val result = TextView(this).apply {
+            text = "Teste do root real: não testado"
+            textSize = 12f
+            setTextColor(dimColor)
+            setPadding(0, 0, 0, dp(8))
+        }
+        card.addView(result)
+        val testBtn = button("Testar root real", borderColor)
+        card.addView(
+            testBtn,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+        testBtn.setOnClickListener {
+            testBtn.isEnabled = false
+            result.text = "Testando... (pode aparecer um pedido de permissão do sistema)"
+            Thread({
+                val ok = RootCheck.testRealRoot()
+                ui.post {
+                    if (!isFinishing) {
+                        testBtn.isEnabled = true
+                        result.text = if (ok) {
+                            "Root real: SIM (comando su rodou como uid 0)"
+                        } else {
+                            "Root real: não (su ausente ou permissão recusada)"
+                        }
+                    }
+                }
+            }, "tuxterm-root-test").start()
+        }
+        return card
+    }
+
+    private fun addWeighted(row: LinearLayout, btn: Button, leftMarginDp: Int) {
+        val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        lp.leftMargin = dp(leftMarginDp)
+        row.addView(btn, lp)
     }
 
     private fun openPackages(d: Distro) {
@@ -304,13 +433,13 @@ class MainActivity : Activity() {
     private fun button(label: String, bg: Int, fg: Int = Color.WHITE): Button =
         Button(this).apply {
             text = label
-            textSize = 13f
+            textSize = 12f
             isAllCaps = false
             setTextColor(fg)
             setTypeface(typeface, Typeface.BOLD)
             stateListAnimator = null
             background = rounded(bg, 10)
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setPadding(dp(8), dp(8), dp(8), dp(8))
             minHeight = 0
         }
 }
