@@ -40,8 +40,29 @@ object RootCheck {
      * true when the command runs as uid 0. Never call on the UI thread.
      */
     fun testRealRoot(): Boolean {
+        for (candidate in suCandidates()) {
+            val result = trySu(candidate)
+            if (result != null) return result
+        }
+        return false
+    }
+
+    private fun suCandidates(): List<String> {
+        val list = ArrayList<String>()
+        for (path in listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/su/bin/su")) {
+            try {
+                if (File(path).exists()) list.add(path)
+            } catch (_: Throwable) {
+            }
+        }
+        if (list.isEmpty()) list.add("su")
+        return list
+    }
+
+    /** Returns null when the binary could not be started, false when denied. */
+    private fun trySu(suPath: String): Boolean? {
         return try {
-            val pb = ProcessBuilder("/system/bin/su", "-c", "id")
+            val pb = ProcessBuilder(suPath, "-c", "id")
             pb.redirectErrorStream(true)
             val process = pb.start()
             try {
@@ -61,9 +82,9 @@ object RootCheck {
                 }
                 return false
             }
-            finished && process.exitValue() == 0 && out.contains("uid=0")
+            process.exitValue() == 0 && out.contains("uid=0")
         } catch (_: Throwable) {
-            false
+            null
         }
     }
 
